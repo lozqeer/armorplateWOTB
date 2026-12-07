@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Каталог техники — armorplateWOTB{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1>Энциклопедия техники WoT Blitz</h1>
+        <p class="muted">Справочник бронирования, базового обзора, маскировки и топовых модулей</p>
+    </div>
+    <span class="stat-pill">Найдено машин: <strong>{{ tanks | length }}</strong></span>
+</section>
+
+<form action="/" method="get" class="card filter-bar">
+    <div class="form-group">
+        <label for="filter-q">Поиск по названию</label>
+        <input
+            id="filter-q"
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Например: ИС-7, Leopard..."
+        >
+    </div>
+
+    <div class="form-group">
+        <label for="filter-nation">Нация</label>
+        <select id="filter-nation" name="nation">
+            <option value="">Все нации</option>
+            {% for n in nations %}
+                <option value="{{ n }}" {% if selected_nation == n %}selected{% endif %}>{{ n }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="filter-class">Класс техники</label>
+        <select id="filter-class" name="tank_class">
+            <option value="">Все классы</option>
+            {% for cls in TANK_CLASSES %}
+                <option value="{{ cls }}" {% if selected_class == cls %}selected{% endif %}>{{ cls }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="filter-tier">Уровень</label>
+        <select id="filter-tier" name="tier">
+            <option value="">Все уровни (I–X)</option>
+            {% for t in range(10, 0, -1) %}
+                <option value="{{ t }}" {% if selected_tier == t %}selected{% endif %}>
+                    {{ ROMAN_TIERS[t] }} ({{ t }} ур.)
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filter-actions">
+        <button type="submit" class="btn btn-primary">Применить</button>
+        {% if selected_nation or selected_class or selected_tier or search_query %}
+            <a href="/" class="btn btn-ghost">Сбросить</a>
+        {% endif %}
+    </div>
+</form>
+
+{% if current_user and current_user.role == 'admin' %}
+<details class="card admin-panel">
+    <summary class="admin-summary">
+        <span>+ Добавить новую машину в базу</span>
+        <span class="role-badge role-admin">ADMIN</span>
+    </summary>
+
+    <form action="/tank/add" method="post" class="admin-form">
+        <div class="form-grid-4">
+            <div class="form-group">
+                <label>Название танка</label>
+                <input type="text" name="name" required maxlength="100" placeholder="Объект 140">
+            </div>
+            <div class="form-group">
+                <label>Нация</label>
+                <input type="text" name="nation" list="nations-list" required maxlength="50" placeholder="СССР">
+                <datalist id="nations-list">
+                    {% for n in nations %}
+                        <option value="{{ n }}"></option>
+                    {% endfor %}
+                </datalist>
+            </div>
+            <div class="form-group">
+                <label>Класс</label>
+                <select name="tank_class" required>
+                    {% for cls in TANK_CLASSES %}
+                        <option value="{{ cls }}">{{ cls }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Уровень (I–X)</label>
+                <select name="tier" required>
+                    {% for t in range(10, 0, -1) %}
+                        <option value="{{ t }}">{{ ROMAN_TIERS[t] }} ({{ t }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label>Лоб корпуса (мм)</label>
+                <input type="number" name="hull_armor_front" required min="0" max="600" value="100">
+            </div>
+            <div class="form-group">
+                <label>Борт корпуса (мм)</label>
+                <input type="number" name="hull_armor_side" required min="0" max="600" value="80">
+            </div>
+            <div class="form-group">
+                <label>Корма корпуса (мм)</label>
+                <input type="number" name="hull_armor_rear" required min="0" max="600" value="50">
+            </div>
+            <div class="form-group">
+                <label>Лоб башни / рубки (мм)</label>
+                <input type="number" name="turret_armor_front" required min="0" max="600" value="180">
+            </div>
+            <div class="form-group">
+                <label>Базовый обзор (м)</label>
+                <input type="number" name="base_view_range" required min="50" max="500" value="250">
+            </div>
+            <div class="form-group">
+                <label>Коэфф. маскировки (0.01–0.95)</label>
+                <input type="number" name="base_concealment" required min="0.01" max="0.95" step="0.01" value="0.18">
+            </div>
+        </div>
+
+        <div class="divider-label">Стартовый топовый модуль (необязательно)</div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label>Тип модуля</label>
+                <select name="module_type">
+                    {% for mtype in MODULE_TYPES %}
+                        <option value="{{ mtype }}">{{ mtype }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Название модуля</label>
+                <input type="text" name="module_name" maxlength="100" placeholder="100 мм У-8ТС">
+            </div>
+            <div class="form-group">
+                <label>Краткие ТТХ</label>
+                <input type="text" name="stats_summary" maxlength="150" placeholder="Урон: 310 | Пробитие: 240 мм">
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Сохранить машину</button>
+        </div>
+    </form>
+</details>
+{% endif %}
+
+{% if tanks %}
+<div class="tank-grid">
+    {% for tank in tanks %}
+    <article class="card tank-card">
+        <div class="tank-card-top">
+            <div class="tank-badges">
+                <span class="tier-badge">{{ ROMAN_TIERS[tank.tier] }}</span>
+                <span class="class-badge class-{{ tank.tank_class | replace('-', '') }}">{{ tank.tank_class }}</span>
+            </div>
+            <span class="nation-tag">{{ tank.nation }}</span>
+        </div>
+
+        <h2 class="tank-title">
+            <a href="/tank/{{ tank.id }}">{{ tank.name }}</a>
+        </h2>
+
+        <div class="spec-list">
+            <div class="spec-row">
+                <span class="muted">Корпус (Л / Б / К)</span>
+                <strong>{{ tank.hull_armor_front }} / {{ tank.hull_armor_side }} / {{ tank.hull_armor_rear }} мм</strong>
+            </div>
+            <div class="spec-row">
+                <span class="muted">Лоб башни</span>
+                <strong>{{ tank.turret_armor_front }} мм</strong>
+            </div>
+            <div class="spec-row">
+                <span class="muted">Обзор / Маскировка</span>
+                <strong>{{ tank.base_view_range }} м / {{ (tank.base_concealment * 100) | round(0) | int }}%</strong>
+            </div>
+        </div>
+
+        <div class="tank-card-actions">
+            <a href="/tank/{{ tank.id }}" class="btn btn-primary btn-sm">Карточка ТТХ</a>
+            <a href="/spotting?observer_id={{ tank.id }}" class="btn btn-ghost btn-sm">В калькулятор</a>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card empty-state">
+    <h3>Техника не найдена</h3>
+    <p class="muted">Попробуйте изменить параметры фильтрации или сбросить поиск.</p>
+    <a href="/" class="btn btn-primary btn-sm">Показать все танки</a>
+</div>
+{% endif %}
+{% endblock %}
