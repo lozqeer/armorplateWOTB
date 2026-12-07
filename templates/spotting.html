@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}Калькулятор дистанции засвета — armorplateWOTB{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1>Тактический калькулятор засвета</h1>
+        <p class="muted">Двусторонний расчёт дистанции обнаружения (от 50 м «рентгена» до 445 м предела засвета)</p>
+    </div>
+</section>
+
+{% if tanks and observer and target and result %}
+<form id="spotting-form" action="/spotting" method="get" class="spotting-layout">
+    <div class="spotting-controls-grid">
+        <section class="card tank-setup-card">
+            <div class="setup-badge">Машина А • Наблюдатель</div>
+            <div class="form-group">
+                <label for="observer-select">Выберите танк А</label>
+                <select id="observer-select" name="observer_id">
+                    {% for t in tanks %}
+                        <option value="{{ t.id }}" {% if t.id == observer.id %}selected{% endif %}>
+                            [{{ t.tier_roman }} • {{ t.tank_class }}] {{ t.name }} ({{ t.nation }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div id="obs-base-stats" class="mini-specs">
+                Обзор: <strong>{{ observer.base_view_range }} м</strong> •
+                Базовая маскировка: <strong>{{ (observer.base_concealment * 100) | round(1) }}%</strong> •
+                Класс: <strong>{{ observer.tank_class }}</strong>
+            </div>
+
+            <div class="modifiers-box">
+                <label class="checkbox-row">
+                    <input id="obs-optics" type="checkbox" name="obs_optics" value="true" {% if obs_optics %}checked{% endif %}>
+                    <span>Просветлённая оптика (+10% к обзору)</span>
+                </label>
+                <label class="checkbox-row">
+                    <input id="obs-camo" type="checkbox" name="obs_camo" value="true" {% if obs_camo %}checked{% endif %}>
+                    <span>Боевой камуфляж (+3% к маскировке)</span>
+                </label>
+                <div class="form-group">
+                    <label for="obs-bush">Растительность / куст для машины А</label>
+                    <select id="obs-bush" name="obs_bush">
+                        <option value="0" {% if obs_bush == 0 %}selected{% endif %}>Открытая местность (+0%)</option>
+                        <option value="0.25" {% if obs_bush == 0.25 %}selected{% endif %}>Редкий куст (+25%)</option>
+                        <option value="0.5" {% if obs_bush == 0.5 %}selected{% endif %}>Густой куст (+50%)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <div class="swap-col">
+            <button id="swap-tanks-btn" type="button" class="btn btn-ghost" title="Поменять машины местами">
+                ⇄ Поменять
+            </button>
+            <noscript>
+                <button type="submit" class="btn btn-primary btn-sm">Рассчитать</button>
+            </noscript>
+        </div>
+
+        <section class="card tank-setup-card">
+            <div class="setup-badge setup-badge-target">Машина Б • Цель</div>
+            <div class="form-group">
+                <label for="target-select">Выберите танк Б</label>
+                <select id="target-select" name="target_id">
+                    {% for t in tanks %}
+                        <option value="{{ t.id }}" {% if t.id == target.id %}selected{% endif %}>
+                            [{{ t.tier_roman }} • {{ t.tank_class }}] {{ t.name }} ({{ t.nation }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div id="tgt-base-stats" class="mini-specs">
+                Обзор: <strong>{{ target.base_view_range }} м</strong> •
+                Базовая маскировка: <strong>{{ (target.base_concealment * 100) | round(1) }}%</strong> •
+                Класс: <strong>{{ target.tank_class }}</strong>
+            </div>
+
+            <div class="modifiers-box">
+                <label class="checkbox-row">
+                    <input id="tgt-optics" type="checkbox" name="tgt_optics" value="true" {% if tgt_optics %}checked{% endif %}>
+                    <span>Просветлённая оптика (+10% к обзору)</span>
+                </label>
+                <label class="checkbox-row">
+                    <input id="tgt-camo" type="checkbox" name="tgt_camo" value="true" {% if tgt_camo %}checked{% endif %}>
+                    <span>Боевой камуфляж (+3% к маскировке)</span>
+                </label>
+                <div class="form-group">
+                    <label for="tgt-bush">Растительность / куст для машины Б</label>
+                    <select id="tgt-bush" name="tgt_bush">
+                        <option value="0" {% if tgt_bush == 0 %}selected{% endif %}>Открытая местность (+0%)</option>
+                        <option value="0.25" {% if tgt_bush == 0.25 %}selected{% endif %}>Редкий куст (+25%)</option>
+                        <option value="0.5" {% if tgt_bush == 0.5 %}selected{% endif %}>Густой куст (+50%)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="card duel-verdict-card">
+        <h3>Тактический итог дуэли обзора</h3>
+        <div class="verdict-grid">
+            <div class="verdict-item">
+                <span class="muted">Обе машины неподвижны:</span>
+                <strong id="duel-still-verdict">
+                    {% if result.delta_still > 0 %}
+                        {{ observer.name }} пересвечивает {{ target.name }} на {{ result.delta_still }} м раньше ({{ result.obs_to_tgt.spot_still }} м против {{ result.tgt_to_obs.spot_still }} м)
+                    {% elif result.delta_still < 0 %}
+                        {{ target.name }} пересвечивает {{ observer.name }} на {{ (result.delta_still | abs) }} м раньше ({{ result.tgt_to_obs.spot_still }} м против {{ result.obs_to_tgt.spot_still }} м)
+                    {% else %}
+                        Взаимный засвет одновременно на дистанции {{ result.obs_to_tgt.spot_still }} м
+                    {% endif %}
+                </strong>
+            </div>
+            <div class="verdict-item">
+                <span class="muted">Обе машины в движении:</span>
+                <strong id="duel-move-verdict">
+                    {% if result.delta_move > 0 %}
+                        {{ observer.name }} пересвечивает {{ target.name }} в движении на {{ result.delta_move }} м раньше
+                    {% elif result.delta_move < 0 %}
+                        {{ target.name }} пересвечивает {{ observer.name }} в движении на {{ (result.delta_move | abs) }} м раньше
+                    {% else %}
+                        Одновременный засвет в движении на {{ result.obs_to_tgt.spot_move }} м
+                    {% endif %}
+                </strong>
+            </div>
+        </div>
+    </section>
+
+    <div class="results-grid">
+        <section class="card result-card">
+            <div class="result-head">
+                <h2 id="obs-to-tgt-title">{{ observer.name }} → обнаружит {{ target.name }}</h2>
+                <span class="stat-pill">Эфф. обзор А: <strong id="obs-eff-view">{{ result.obs_to_tgt.effective_view_range }} м</strong></span>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Цель неподвижна <small class="muted">(маск. <span id="obs-camo-still">{{ result.obs_to_tgt.camo_still_pct }}%</span>)</small></span>
+                    <strong id="obs-spot-still" class="dist-val">{{ result.obs_to_tgt.spot_still }} м</strong>
+                </div>
+                <div class="meter-track">
+                    <div id="obs-bar-still" class="meter-fill" style="width: {{ ((result.obs_to_tgt.spot_still / 445.0) * 100) | round(1) }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Цель в движении <small class="muted">(маск. <span id="obs-camo-move">{{ result.obs_to_tgt.camo_move_pct }}%</span>)</small></span>
+                    <strong id="obs-spot-move" class="dist-val">{{ result.obs_to_tgt.spot_move }} м</strong>
+                </div>
+                <div class="meter-track">
+                    <div id="obs-bar-move" class="meter-fill meter-fill-accent" style="width: {{ ((result.obs_to_tgt.spot_move / 445.0) * 100) | round(1) }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Цель стреляет <small class="muted">(маск. <span id="obs-camo-fire">{{ result.obs_to_tgt.camo_fire_pct }}%</span>, куст сброшен)</small></span>
+                    <strong id="obs-spot-fire" class="dist-val">{{ result.obs_to_tgt.spot_fire }} м</strong>
+                </div>
+                <div class="meter-track">
+                    <div id="obs-bar-fire" class="meter-fill meter-fill-danger" style="width: {{ ((result.obs_to_tgt.spot_fire / 445.0) * 100) | round(1) }}%;"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card result-card">
+            <div class="result-head">
+                <h2 id="tgt-to-obs-title">{{ target.name }} → обнаружит {{ observer.name }}</h2>
+                <span class="stat-pill">Эфф. обзор Б: <strong id="tgt-eff-view">{{ result.tgt_to_obs.effective_view_range }} м</strong></span>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Машина А неподвижна <small class="muted">(маск. <span id="tgt-camo-still">{{ result.tgt_to_obs.camo_still_pct }}%</span>)</small></span>
+                    <strong id="tgt-spot-still" class="dist-val">{{ result.tgt_to_obs.spot_still }} м</strong>
+                </div>
+                <div class="meter-track">
+                    <div id="tgt-bar-still" class="meter-fill" style="width: {{ ((result.tgt_to_obs.spot_still / 445.0) * 100) | round(1) }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Машина А в движении <small class="muted">(маск. <span id="tgt-camo-move">{{ result.tgt_to_obs.camo_move_pct }}%</span>)</small></span>
+                    <strong id="tgt-spot-move" class="dist-val">{{ result.tgt_to_obs.spot_move }} м</strong>
+                </div>
+                <div class="meter-track">
+                    <div id="tgt-bar-move" class="meter-fill meter-fill-accent" style="width: {{ ((result.tgt_to_obs.spot_move / 445.0) * 100) | round(1) }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Машина А стреляет <small class="muted">(маск. <span id="tgt-camo-fire">{{ result.tgt_to_obs.camo_fire_pct }}%</span>, куст сброшен)</small></span>
+                    <strong id="tgt-spot-fire" class="dist-val">{{ result.tgt_to_obs.spot_fire }} м</strong>
+                </div>
+                <div class="meter-track">
+                    <div id="tgt-bar-fire" class="meter-fill meter-fill-danger" style="width: {{ ((result.tgt_to_obs.spot_fire / 445.0) * 100) | round(1) }}%;"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+</form>
+
+<script id="tanks-json" type="application/json">{{ tanks | tojson }}</script>
+{% else %}
+<div class="card empty-state">
+    <h3>Нет техники для расчёта</h3>
+    <p class="muted">Добавьте хотя бы одну машину в энциклопедию, чтобы воспользоваться калькулятором.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/spotting.js"></script>
+{% endblock %}
