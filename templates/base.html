@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}armorplateWOTB — Энциклопедия и калькулятор WoT Blitz{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <a href="/" class="brand">
+                <span class="brand-mark">◆</span>
+                <span>armorplate<strong>WOTB</strong></span>
+            </a>
+
+            <nav class="nav-links">
+                <a href="/" class="{% if current_path == '/' or current_path.startswith('/tank') %}active{% endif %}">
+                    Энциклопедия
+                </a>
+                <a href="/spotting" class="{% if current_path.startswith('/spotting') %}active{% endif %}">
+                    Калькулятор засвета
+                </a>
+                <a href="/chat" class="{% if current_path.startswith('/chat') %}active{% endif %}">
+                    Чат патчей
+                </a>
+            </nav>
+
+            <div class="auth-bar">
+                {% if current_user %}
+                    <span class="user-chip">
+                        <span class="role-badge role-{{ current_user.role }}">{{ current_user.role | upper }}</span>
+                        <span>{{ current_user.username }}</span>
+                    </span>
+                    <form action="/logout" method="post" class="inline-form">
+                        <button type="submit" class="btn btn-ghost btn-sm">Выйти</button>
+                    </form>
+                {% else %}
+                    <a href="/login" class="btn btn-primary btn-sm">Вход / Регистрация</a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <span>armorplateWOTB — Тактическая база знаний World of Tanks Blitz</span>
+            <span class="muted">Бронирование • Модули • Маскировка и обзор</span>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
