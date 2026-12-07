@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}{{ tank.name }} — ТТХ и бронирование | armorplateWOTB{% endblock %}
+
+{% block content %}
+<div class="breadcrumb-bar">
+    <a href="/" class="btn btn-ghost btn-sm">← Назад в каталог</a>
+    <a href="/spotting?observer_id={{ tank.id }}" class="btn btn-primary btn-sm">Проверить в калькуляторе засвета →</a>
+</div>
+
+<section class="card detail-hero">
+    <div class="detail-header">
+        <div>
+            <div class="tank-badges">
+                <span class="tier-badge">{{ ROMAN_TIERS[tank.tier] }} уровень</span>
+                <span class="class-badge class-{{ tank.tank_class | replace('-', '') }}">{{ tank.tank_class }}</span>
+                <span class="nation-tag">{{ tank.nation }}</span>
+            </div>
+            <h1 class="detail-title">{{ tank.name }}</h1>
+        </div>
+    </div>
+
+    <div class="detail-columns">
+        <div class="armor-box">
+            <h3>Бронирование машины</h3>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Лоб корпуса</span>
+                    <strong>{{ tank.hull_armor_front }} мм</strong>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill" style="width: {{ [100, (tank.hull_armor_front / 3.0) | round(0) | int] | min }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Борт корпуса</span>
+                    <strong>{{ tank.hull_armor_side }} мм</strong>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill" style="width: {{ [100, (tank.hull_armor_side / 3.0) | round(0) | int] | min }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Корма корпуса</span>
+                    <strong>{{ tank.hull_armor_rear }} мм</strong>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill" style="width: {{ [100, (tank.hull_armor_rear / 3.0) | round(0) | int] | min }}%;"></div>
+                </div>
+            </div>
+
+            <div class="meter-item">
+                <div class="meter-head">
+                    <span>Лоб башни / рубки</span>
+                    <strong>{{ tank.turret_armor_front }} мм</strong>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill meter-fill-accent" style="width: {{ [100, (tank.turret_armor_front / 3.0) | round(0) | int] | min }}%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="recon-box">
+            <h3>Разведка и незаметность</h3>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-label">Базовый обзор</span>
+                    <span class="kpi-value">{{ tank.base_view_range }} м</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Маскировка (стоя)</span>
+                    <span class="kpi-value">{{ (tank.base_concealment * 100) | round(1) }}%</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Маскировка (в движении)</span>
+                    <span class="kpi-value">
+                        {% if tank.tank_class == 'ЛТ' %}
+                            {{ (tank.base_concealment * 100) | round(1) }}%
+                        {% else %}
+                            {{ (tank.base_concealment * 60) | round(1) }}%
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">После выстрела</span>
+                    <span class="kpi-value">{{ (tank.base_concealment * 25) | round(1) }}%</span>
+                </div>
+            </div>
+            {% if tank.tank_class == 'ЛТ' %}
+                <p class="hint-note">Особенность класса ЛТ: сохраняет 100% базового коэффициента маскировки в движении.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="card modules-section">
+    <div class="section-head">
+        <h2>Топовые модули</h2>
+        <span class="muted">Установлено: {{ modules | length }}</span>
+    </div>
+
+    {% if modules %}
+        <div class="modules-list">
+            {% for mod in modules %}
+            <div class="module-item">
+                <div class="module-main">
+                    <span class="module-type-tag">{{ mod.module_type }}</span>
+                    <div>
+                        <div class="module-name">{{ mod.module_name }}</div>
+                        <div class="muted">{{ mod.stats_summary }}</div>
+                    </div>
+                </div>
+
+                {% if current_user and current_user.role == 'admin' %}
+                <form action="/tank/{{ tank.id }}/module/{{ mod.id }}/delete" method="post">
+                    <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="muted">Для этой машины пока не добавлены модули.</p>
+    {% endif %}
+
+    {% if current_user and current_user.role == 'admin' %}
+    <form action="/tank/{{ tank.id }}/module/add" method="post" class="module-add-form">
+        <div class="divider-label">Добавить топовый модуль</div>
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label>Тип модуля</label>
+                <select name="module_type" required>
+                    {% for mtype in MODULE_TYPES %}
+                        <option value="{{ mtype }}">{{ mtype }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Название модуля</label>
+                <input type="text" name="module_name" required maxlength="100" placeholder="Название узла">
+            </div>
+            <div class="form-group">
+                <label>Характеристики</label>
+                <input type="text" name="stats_summary" required maxlength="150" placeholder="Урон / Мощность / Скорость поворота">
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Добавить модуль</button>
+        </div>
+    </form>
+    {% endif %}
+</section>
+
+{% if current_user and current_user.role == 'admin' %}
+<details class="card admin-panel">
+    <summary class="admin-summary">
+        <span>Редактировать или удалить карточку «{{ tank.name }}»</span>
+        <span class="role-badge role-admin">ADMIN</span>
+    </summary>
+
+    <form action="/tank/{{ tank.id }}/edit" method="post" class="admin-form">
+        <div class="form-grid-4">
+            <div class="form-group">
+                <label>Название</label>
+                <input type="text" name="name" required maxlength="100" value="{{ tank.name }}">
+            </div>
+            <div class="form-group">
+                <label>Нация</label>
+                <input type="text" name="nation" list="edit-nations-list" required maxlength="50" value="{{ tank.nation }}">
+                <datalist id="edit-nations-list">
+                    {% for n in nations %}
+                        <option value="{{ n }}"></option>
+                    {% endfor %}
+                </datalist>
+            </div>
+            <div class="form-group">
+                <label>Класс</label>
+                <select name="tank_class" required>
+                    {% for cls in TANK_CLASSES %}
+                        <option value="{{ cls }}" {% if tank.tank_class == cls %}selected{% endif %}>{{ cls }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Уровень</label>
+                <select name="tier" required>
+                    {% for t in range(10, 0, -1) %}
+                        <option value="{{ t }}" {% if tank.tier == t %}selected{% endif %}>{{ ROMAN_TIERS[t] }} ({{ t }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="form-grid-3">
+            <div class="form-group">
+                <label>Лоб корпуса (мм)</label>
+                <input type="number" name="hull_armor_front" required min="0" max="600" value="{{ tank.hull_armor_front }}">
+            </div>
+            <div class="form-group">
+                <label>Борт корпуса (мм)</label>
+                <input type="number" name="hull_armor_side" required min="0" max="600" value="{{ tank.hull_armor_side }}">
+            </div>
+            <div class="form-group">
+                <label>Корма корпуса (мм)</label>
+                <input type="number" name="hull_armor_rear" required min="0" max="600" value="{{ tank.hull_armor_rear }}">
+            </div>
+            <div class="form-group">
+                <label>Лоб башни / рубки (мм)</label>
+                <input type="number" name="turret_armor_front" required min="0" max="600" value="{{ tank.turret_armor_front }}">
+            </div>
+            <div class="form-group">
+                <label>Базовый обзор (м)</label>
+                <input type="number" name="base_view_range" required min="50" max="500" value="{{ tank.base_view_range }}">
+            </div>
+            <div class="form-group">
+                <label>Коэфф. маскировки (0.01–0.95)</label>
+                <input type="number" name="base_concealment" required min="0.01" max="0.95" step="0.01" value="{{ tank.base_concealment }}">
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+        </div>
+    </form>
+
+    <form
+        action="/tank/{{ tank.id }}/delete"
+        method="post"
+        class="danger-zone"
+        onsubmit="return confirm('Удалить машину {{ tank.name }} и все её модули?');"
+    >
+        <span class="muted">Удаление машины необратимо и очистит связанные модули.</span>
+        <button type="submit" class="btn btn-danger">Удалить танк из базы</button>
+    </form>
+</details>
+{% endif %}
+{% endblock %}
