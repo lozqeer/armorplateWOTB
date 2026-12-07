@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Чат обсуждения патчей — armorplateWOTB{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1>Обсуждение патчей и ребаланса</h1>
+        <p class="muted">Лента комментариев игроков по изменениям бронирования, орудий и обзора в обновлениях WoT Blitz</p>
+    </div>
+    <span class="stat-pill">Сообщений: <strong>{{ messages | length }}</strong></span>
+</section>
+
+{% if current_user %}
+<section class="card chat-compose">
+    <form action="/chat/send" method="post" class="stack-form">
+        <div class="form-group">
+            <label for="chat-input">Новое сообщение от <strong>{{ current_user.username }}</strong></label>
+            <textarea
+                id="chat-input"
+                name="message_text"
+                rows="3"
+                required
+                maxlength="1000"
+                placeholder="Поделитесь впечатлениями о патче, ребалансе техники или тактике..."
+            ></textarea>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Отправить в чат</button>
+        </div>
+    </form>
+</section>
+{% else %}
+<div class="card guest-banner">
+    <span>Чтобы публиковать сообщения в ленте обсуждения патчей, войдите в аккаунт.</span>
+    <a href="/login" class="btn btn-primary btn-sm">Войти / Регистрация</a>
+</div>
+{% endif %}
+
+<section class="chat-feed">
+    {% if messages %}
+        {% for msg in messages %}
+        <article class="card chat-item">
+            <div class="chat-meta">
+                <div class="chat-author">
+                    <span class="role-badge role-{{ msg.role }}">{{ msg.role | upper }}</span>
+                    <strong>{{ msg.username }}</strong>
+                    <span class="chat-time">
+                        {% if msg.created_at and msg.created_at.strftime is defined %}
+                            {{ msg.created_at.strftime('%d.%m.%Y %H:%M') }}
+                        {% else %}
+                            {{ msg.created_at }}
+                        {% endif %}
+                    </span>
+                </div>
+
+                {% if current_user and (current_user.role == 'admin' or current_user.id == msg.user_id) %}
+                <form action="/chat/{{ msg.id }}/delete" method="post">
+                    <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+                </form>
+                {% endif %}
+            </div>
+
+            <p class="chat-text">{{ msg.message_text }}</p>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="card empty-state">
+            <h3>Сообщений пока нет</h3>
+            <p class="muted">Станьте первым, кто оставит комментарий по текущему обновлению игры!</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
