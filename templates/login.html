@@ -26,6 +26,7 @@
                     name="username"
                     required
                     maxlength="50"
+                    autocomplete="username"
                     value="{{ login_username or '' }}"
                     placeholder="Введите логин"
                 >
@@ -38,18 +39,13 @@
                     type="password"
                     name="password"
                     required
+                    autocomplete="current-password"
                     placeholder="Введите пароль"
                 >
             </div>
 
             <button type="submit" class="btn btn-primary">Войти</button>
         </form>
-
-        <div class="demo-credentials">
-            <div class="muted">Тестовые аккаунты из <code>schema.sql</code>:</div>
-            <div><span class="role-badge role-admin">ADMIN</span> <code>admin</code> / <code>admin123</code></div>
-            <div><span class="role-badge role-user">USER</span> <code>user</code> / <code>user123</code></div>
-        </div>
     </section>
 
     <section class="card auth-card">
@@ -60,7 +56,7 @@
 
         <form action="/register" method="post" class="stack-form">
             <div class="form-group">
-                <label for="reg-username">Логин (от 3 символов)</label>
+                <label for="reg-username">Логин (от 3 до 50 символов)</label>
                 <input
                     id="reg-username"
                     type="text"
@@ -68,20 +64,22 @@
                     required
                     minlength="3"
                     maxlength="50"
+                    autocomplete="username"
                     value="{{ register_username or '' }}"
                     placeholder="Придумайте никнейм"
                 >
             </div>
 
             <div class="form-group">
-                <label for="reg-password">Пароль (от 4 символов)</label>
+                <label for="reg-password">Пароль (от 6 символов)</label>
                 <input
                     id="reg-password"
                     type="password"
                     name="password"
                     required
-                    minlength="4"
-                    placeholder="Минимум 4 символа"
+                    minlength="6"
+                    autocomplete="new-password"
+                    placeholder="Минимум 6 символов"
                 >
             </div>
 
@@ -92,7 +90,8 @@
                     type="password"
                     name="password_confirm"
                     required
-                    minlength="4"
+                    minlength="6"
+                    autocomplete="new-password"
                     placeholder="Повторите пароль"
                 >
             </div>
