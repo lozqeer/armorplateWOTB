@@ -1,9 +1,14 @@
+/**
+ * Клиентский UI-контроллер калькулятора засвета.
+ *
+ * Clean Code & DRY:
+ * - Не дублирует формулы расчёта засвета на клиенте, а запрашивает единый
+ *   серверный сервис через GET /api/spotting.
+ * - Обновляет DOM исключительно через textContent (без innerHTML — защита от DOM-XSS).
+ */
 (() => {
-    const dataNode = document.getElementById("tanks-json");
-    if (!dataNode) return;
-
-    const tanks = JSON.parse(dataNode.textContent || "[]");
-    const tanksById = new Map(tanks.map((t) => [Number(t.id), t]));
+    const form = document.getElementById("spotting-form");
+    if (!form) return;
 
     const els = {
         obsSelect: document.getElementById("observer-select"),
@@ -15,8 +20,12 @@
         tgtCamo: document.getElementById("tgt-camo"),
         tgtBush: document.getElementById("tgt-bush"),
         swapBtn: document.getElementById("swap-tanks-btn"),
-        obsBaseStats: document.getElementById("obs-base-stats"),
-        tgtBaseStats: document.getElementById("tgt-base-stats"),
+        obsBaseView: document.getElementById("obs-base-view"),
+        obsBaseCamo: document.getElementById("obs-base-camo"),
+        obsBaseClass: document.getElementById("obs-base-class"),
+        tgtBaseView: document.getElementById("tgt-base-view"),
+        tgtBaseCamo: document.getElementById("tgt-base-camo"),
+        tgtBaseClass: document.getElementById("tgt-base-class"),
         obsTitle: document.getElementById("obs-to-tgt-title"),
         tgtTitle: document.getElementById("tgt-to-obs-title"),
         obsEffView: document.getElementById("obs-eff-view"),
@@ -43,112 +52,74 @@
         duelMove: document.getElementById("duel-move-verdict"),
     };
 
-    const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
-    const round1 = (val) => Math.round(val * 10) / 10;
+    let activeController = null;
 
-    function computeDirection(observer, target, obsOptics, tgtCamo, tgtBush) {
-        const viewRange = observer.base_view_range * (obsOptics ? 1.1 : 1.0);
-        const baseCamo = target.base_concealment;
-        const moveBase = target.tank_class === "ЛТ" ? baseCamo : baseCamo * 0.6;
-        const fireBase = baseCamo * 0.25;
-
-        const camoAdd = tgtCamo ? 0.03 : 0.0;
-        const bushAdd = clamp(Number(tgtBush) || 0, 0, 0.5);
-
-        const cStill = clamp(baseCamo + camoAdd + bushAdd, 0, 0.95);
-        const cMove = clamp(moveBase + camoAdd + bushAdd, 0, 0.95);
-        const cFire = clamp(fireBase + camoAdd, 0, 0.95);
-
-        const spotDist = (v, c) => round1(clamp(v - (v - 50) * c, 50, 445));
-
-        return {
-            effectiveViewRange: round1(viewRange),
-            camoStillPct: round1(cStill * 100),
-            camoMovePct: round1(cMove * 100),
-            camoFirePct: round1(cFire * 100),
-            spotStill: spotDist(viewRange, cStill),
-            spotMove: spotDist(viewRange, cMove),
-            spotFire: spotDist(viewRange, cFire),
-        };
-    }
-
-    function renderMiniStats(el, tank) {
-        el.innerHTML =
-            `Обзор: <strong>${tank.base_view_range} м</strong> • ` +
-            `Базовая маскировка: <strong>${round1(tank.base_concealment * 100)}%</strong> • ` +
-            `Класс: <strong>${tank.tank_class}</strong>`;
-    }
-
-    function applyDirectionUI(prefix, res) {
-        els[`${prefix}EffView`].textContent = `${res.effectiveViewRange} м`;
-        els[`${prefix}SpotStill`].textContent = `${res.spotStill} м`;
-        els[`${prefix}SpotMove`].textContent = `${res.spotMove} м`;
-        els[`${prefix}SpotFire`].textContent = `${res.spotFire} м`;
-        els[`${prefix}CamoStill`].textContent = `${res.camoStillPct}%`;
-        els[`${prefix}CamoMove`].textContent = `${res.camoMovePct}%`;
-        els[`${prefix}CamoFire`].textContent = `${res.camoFirePct}%`;
-        els[`${prefix}BarStill`].style.width = `${round1((res.spotStill / 445) * 100)}%`;
-        els[`${prefix}BarMove`].style.width = `${round1((res.spotMove / 445) * 100)}%`;
-        els[`${prefix}BarFire`].style.width = `${round1((res.spotFire / 445) * 100)}%`;
-    }
-
-    function recalculate() {
-        const observer = tanksById.get(Number(els.obsSelect.value));
-        const target = tanksById.get(Number(els.tgtSelect.value));
-        if (!observer || !target) return;
-
-        renderMiniStats(els.obsBaseStats, observer);
-        renderMiniStats(els.tgtBaseStats, target);
-
-        els.obsTitle.textContent = `${observer.name} → обнаружит ${target.name}`;
-        els.tgtTitle.textContent = `${target.name} → обнаружит ${observer.name}`;
-
-        const obsToTgt = computeDirection(
-            observer,
-            target,
-            els.obsOptics.checked,
-            els.tgtCamo.checked,
-            els.tgtBush.value
-        );
-        const tgtToObs = computeDirection(
-            target,
-            observer,
-            els.tgtOptics.checked,
-            els.obsCamo.checked,
-            els.obsBush.value
-        );
-
-        applyDirectionUI("obs", obsToTgt);
-        applyDirectionUI("tgt", tgtToObs);
-
-        const deltaStill = round1(obsToTgt.spotStill - tgtToObs.spotStill);
-        if (deltaStill > 0) {
-            els.duelStill.textContent = `${observer.name} пересвечивает ${target.name} на ${deltaStill} м раньше (${obsToTgt.spotStill} м против ${tgtToObs.spotStill} м)`;
-        } else if (deltaStill < 0) {
-            els.duelStill.textContent = `${target.name} пересвечивает ${observer.name} на ${Math.abs(deltaStill)} м раньше (${tgtToObs.spotStill} м против ${obsToTgt.spotStill} м)`;
-        } else {
-            els.duelStill.textContent = `Взаимный засвет одновременно на дистанции ${obsToTgt.spotStill} м`;
-        }
-
-        const deltaMove = round1(obsToTgt.spotMove - tgtToObs.spotMove);
-        if (deltaMove > 0) {
-            els.duelMove.textContent = `${observer.name} пересвечивает ${target.name} в движении на ${deltaMove} м раньше`;
-        } else if (deltaMove < 0) {
-            els.duelMove.textContent = `${target.name} пересвечивает ${observer.name} в движении на ${Math.abs(deltaMove)} м раньше`;
-        } else {
-            els.duelMove.textContent = `Одновременный засвет в движении на ${obsToTgt.spotMove} м`;
-        }
-
+    function buildQueryParams() {
         const params = new URLSearchParams();
-        params.set("observer_id", String(observer.id));
-        params.set("target_id", String(target.id));
+        params.set("observer_id", els.obsSelect.value);
+        params.set("target_id", els.tgtSelect.value);
         if (els.obsOptics.checked) params.set("obs_optics", "true");
         if (els.obsCamo.checked) params.set("obs_camo", "true");
         if (Number(els.obsBush.value) > 0) params.set("obs_bush", els.obsBush.value);
         if (els.tgtOptics.checked) params.set("tgt_optics", "true");
         if (els.tgtCamo.checked) params.set("tgt_camo", "true");
         if (Number(els.tgtBush.value) > 0) params.set("tgt_bush", els.tgtBush.value);
-        window.history.replaceState(null, "", `/spotting?${params.toString()}`);
+        return params;
+    }
+
+    function applyBaseSpecs(prefix, tank) {
+        els[`${prefix}BaseView`].textContent = `${tank.base_view_range} м`;
+        els[`${prefix}BaseCamo`].textContent = `${tank.base_concealment_pct}%`;
+        els[`${prefix}BaseClass`].textContent = tank.tank_class;
+    }
+
+    function applyDirectionMetrics(prefix, metrics) {
+        els[`${prefix}EffView`].textContent = `${metrics.effective_view_range} м`;
+        els[`${prefix}SpotStill`].textContent = `${metrics.spot_still} м`;
+        els[`${prefix}SpotMove`].textContent = `${metrics.spot_move} м`;
+        els[`${prefix}SpotFire`].textContent = `${metrics.spot_fire} м`;
+        els[`${prefix}CamoStill`].textContent = `${metrics.camo_still_pct}%`;
+        els[`${prefix}CamoMove`].textContent = `${metrics.camo_move_pct}%`;
+        els[`${prefix}CamoFire`].textContent = `${metrics.camo_fire_pct}%`;
+        els[`${prefix}BarStill`].style.width = `${metrics.bar_still_pct}%`;
+        els[`${prefix}BarMove`].style.width = `${metrics.bar_move_pct}%`;
+        els[`${prefix}BarFire`].style.width = `${metrics.bar_fire_pct}%`;
+    }
+
+    async function refreshCalculation() {
+        const params = buildQueryParams();
+        const queryString = params.toString();
+        window.history.replaceState(null, "", `/spotting?${queryString}`);
+
+        if (activeController) activeController.abort();
+        activeController = new AbortController();
+
+        try {
+            const response = await fetch(`/api/spotting?${queryString}`, {
+                signal: activeController.signal,
+                headers: { Accept: "application/json" },
+            });
+            if (!response.ok) return;
+
+            const data = await response.json();
+            if (!data.observer || !data.target || !data.result) return;
+
+            applyBaseSpecs("obs", data.observer);
+            applyBaseSpecs("tgt", data.target);
+
+            els.obsTitle.textContent = `${data.observer.name} → обнаружит ${data.target.name}`;
+            els.tgtTitle.textContent = `${data.target.name} → обнаружит ${data.observer.name}`;
+
+            applyDirectionMetrics("obs", data.result.obs_to_tgt);
+            applyDirectionMetrics("tgt", data.result.tgt_to_obs);
+
+            els.duelStill.textContent = data.result.verdict_still;
+            els.duelMove.textContent = data.result.verdict_move;
+        } catch (err) {
+            if (err.name !== "AbortError") {
+                form.submit();
+            }
+        }
     }
 
     [
@@ -161,28 +132,16 @@
         els.tgtCamo,
         els.tgtBush,
     ].forEach((control) => {
-        if (control) control.addEventListener("change", recalculate);
+        if (control) control.addEventListener("change", refreshCalculation);
     });
 
     if (els.swapBtn) {
         els.swapBtn.addEventListener("click", () => {
-            const tmpId = els.obsSelect.value;
-            els.obsSelect.value = els.tgtSelect.value;
-            els.tgtSelect.value = tmpId;
-
-            const tmpOptics = els.obsOptics.checked;
-            els.obsOptics.checked = els.tgtOptics.checked;
-            els.tgtOptics.checked = tmpOptics;
-
-            const tmpCamo = els.obsCamo.checked;
-            els.obsCamo.checked = els.tgtCamo.checked;
-            els.tgtCamo.checked = tmpCamo;
-
-            const tmpBush = els.obsBush.value;
-            els.obsBush.value = els.tgtBush.value;
-            els.tgtBush.value = tmpBush;
-
-            recalculate();
+            [els.obsSelect.value, els.tgtSelect.value] = [els.tgtSelect.value, els.obsSelect.value];
+            [els.obsOptics.checked, els.tgtOptics.checked] = [els.tgtOptics.checked, els.obsOptics.checked];
+            [els.obsCamo.checked, els.tgtCamo.checked] = [els.tgtCamo.checked, els.obsCamo.checked];
+            [els.obsBush.value, els.tgtBush.value] = [els.tgtBush.value, els.obsBush.value];
+            refreshCalculation();
         });
     }
 })();
