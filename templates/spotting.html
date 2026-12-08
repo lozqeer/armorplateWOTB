@@ -26,10 +26,10 @@
                 </select>
             </div>
 
-            <div id="obs-base-stats" class="mini-specs">
-                Обзор: <strong>{{ observer.base_view_range }} м</strong> •
-                Базовая маскировка: <strong>{{ (observer.base_concealment * 100) | round(1) }}%</strong> •
-                Класс: <strong>{{ observer.tank_class }}</strong>
+            <div class="mini-specs">
+                Обзор: <strong id="obs-base-view">{{ observer.base_view_range }} м</strong> •
+                Базовая маскировка: <strong id="obs-base-camo">{{ observer.base_concealment_pct }}%</strong> •
+                Класс: <strong id="obs-base-class">{{ observer.tank_class }}</strong>
             </div>
 
             <div class="modifiers-box">
@@ -74,10 +74,10 @@
                 </select>
             </div>
 
-            <div id="tgt-base-stats" class="mini-specs">
-                Обзор: <strong>{{ target.base_view_range }} м</strong> •
-                Базовая маскировка: <strong>{{ (target.base_concealment * 100) | round(1) }}%</strong> •
-                Класс: <strong>{{ target.tank_class }}</strong>
+            <div class="mini-specs">
+                Обзор: <strong id="tgt-base-view">{{ target.base_view_range }} м</strong> •
+                Базовая маскировка: <strong id="tgt-base-camo">{{ target.base_concealment_pct }}%</strong> •
+                Класс: <strong id="tgt-base-class">{{ target.tank_class }}</strong>
             </div>
 
             <div class="modifiers-box">
@@ -106,27 +106,11 @@
         <div class="verdict-grid">
             <div class="verdict-item">
                 <span class="muted">Обе машины неподвижны:</span>
-                <strong id="duel-still-verdict">
-                    {% if result.delta_still > 0 %}
-                        {{ observer.name }} пересвечивает {{ target.name }} на {{ result.delta_still }} м раньше ({{ result.obs_to_tgt.spot_still }} м против {{ result.tgt_to_obs.spot_still }} м)
-                    {% elif result.delta_still < 0 %}
-                        {{ target.name }} пересвечивает {{ observer.name }} на {{ (result.delta_still | abs) }} м раньше ({{ result.tgt_to_obs.spot_still }} м против {{ result.obs_to_tgt.spot_still }} м)
-                    {% else %}
-                        Взаимный засвет одновременно на дистанции {{ result.obs_to_tgt.spot_still }} м
-                    {% endif %}
-                </strong>
+                <strong id="duel-still-verdict">{{ result.verdict_still }}</strong>
             </div>
             <div class="verdict-item">
                 <span class="muted">Обе машины в движении:</span>
-                <strong id="duel-move-verdict">
-                    {% if result.delta_move > 0 %}
-                        {{ observer.name }} пересвечивает {{ target.name }} в движении на {{ result.delta_move }} м раньше
-                    {% elif result.delta_move < 0 %}
-                        {{ target.name }} пересвечивает {{ observer.name }} в движении на {{ (result.delta_move | abs) }} м раньше
-                    {% else %}
-                        Одновременный засвет в движении на {{ result.obs_to_tgt.spot_move }} м
-                    {% endif %}
-                </strong>
+                <strong id="duel-move-verdict">{{ result.verdict_move }}</strong>
             </div>
         </div>
     </section>
@@ -144,7 +128,7 @@
                     <strong id="obs-spot-still" class="dist-val">{{ result.obs_to_tgt.spot_still }} м</strong>
                 </div>
                 <div class="meter-track">
-                    <div id="obs-bar-still" class="meter-fill" style="width: {{ ((result.obs_to_tgt.spot_still / 445.0) * 100) | round(1) }}%;"></div>
+                    <div id="obs-bar-still" class="meter-fill" style="width: {{ result.obs_to_tgt.bar_still_pct }}%;"></div>
                 </div>
             </div>
 
@@ -154,7 +138,7 @@
                     <strong id="obs-spot-move" class="dist-val">{{ result.obs_to_tgt.spot_move }} м</strong>
                 </div>
                 <div class="meter-track">
-                    <div id="obs-bar-move" class="meter-fill meter-fill-accent" style="width: {{ ((result.obs_to_tgt.spot_move / 445.0) * 100) | round(1) }}%;"></div>
+                    <div id="obs-bar-move" class="meter-fill meter-fill-accent" style="width: {{ result.obs_to_tgt.bar_move_pct }}%;"></div>
                 </div>
             </div>
 
@@ -164,7 +148,7 @@
                     <strong id="obs-spot-fire" class="dist-val">{{ result.obs_to_tgt.spot_fire }} м</strong>
                 </div>
                 <div class="meter-track">
-                    <div id="obs-bar-fire" class="meter-fill meter-fill-danger" style="width: {{ ((result.obs_to_tgt.spot_fire / 445.0) * 100) | round(1) }}%;"></div>
+                    <div id="obs-bar-fire" class="meter-fill meter-fill-danger" style="width: {{ result.obs_to_tgt.bar_fire_pct }}%;"></div>
                 </div>
             </div>
         </section>
@@ -181,7 +165,7 @@
                     <strong id="tgt-spot-still" class="dist-val">{{ result.tgt_to_obs.spot_still }} м</strong>
                 </div>
                 <div class="meter-track">
-                    <div id="tgt-bar-still" class="meter-fill" style="width: {{ ((result.tgt_to_obs.spot_still / 445.0) * 100) | round(1) }}%;"></div>
+                    <div id="tgt-bar-still" class="meter-fill" style="width: {{ result.tgt_to_obs.bar_still_pct }}%;"></div>
                 </div>
             </div>
 
@@ -191,7 +175,7 @@
                     <strong id="tgt-spot-move" class="dist-val">{{ result.tgt_to_obs.spot_move }} м</strong>
                 </div>
                 <div class="meter-track">
-                    <div id="tgt-bar-move" class="meter-fill meter-fill-accent" style="width: {{ ((result.tgt_to_obs.spot_move / 445.0) * 100) | round(1) }}%;"></div>
+                    <div id="tgt-bar-move" class="meter-fill meter-fill-accent" style="width: {{ result.tgt_to_obs.bar_move_pct }}%;"></div>
                 </div>
             </div>
 
@@ -201,14 +185,12 @@
                     <strong id="tgt-spot-fire" class="dist-val">{{ result.tgt_to_obs.spot_fire }} м</strong>
                 </div>
                 <div class="meter-track">
-                    <div id="tgt-bar-fire" class="meter-fill meter-fill-danger" style="width: {{ ((result.tgt_to_obs.spot_fire / 445.0) * 100) | round(1) }}%;"></div>
+                    <div id="tgt-bar-fire" class="meter-fill meter-fill-danger" style="width: {{ result.tgt_to_obs.bar_fire_pct }}%;"></div>
                 </div>
             </div>
         </section>
     </div>
 </form>
-
-<script id="tanks-json" type="application/json">{{ tanks | tojson }}</script>
 {% else %}
 <div class="card empty-state">
     <h3>Нет техники для расчёта</h3>
