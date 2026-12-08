@@ -18,10 +18,10 @@ CREATE TABLE tanks (
     nation VARCHAR(50) NOT NULL,
     tank_class VARCHAR(20) NOT NULL,
     tier INT NOT NULL CHECK (tier BETWEEN 1 AND 10),
-    hull_armor_front INT NOT NULL,
-    hull_armor_side INT NOT NULL,
-    hull_armor_rear INT NOT NULL,
-    turret_armor_front INT NOT NULL,
+    hull_armor_front INT NOT NULL CHECK (hull_armor_front >= 0),
+    hull_armor_side INT NOT NULL CHECK (hull_armor_side >= 0),
+    hull_armor_rear INT NOT NULL CHECK (hull_armor_rear >= 0),
+    turret_armor_front INT NOT NULL CHECK (turret_armor_front >= 0),
     base_concealment NUMERIC(4, 2) NOT NULL DEFAULT 0.15,
     base_view_range INT NOT NULL DEFAULT 250
 );
@@ -43,13 +43,19 @@ CREATE TABLE chat_messages (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Тестовые пользователи (пароли: admin -> admin123, user -> user123)
+-- 5. Индексы для внешних ключей (FOREIGN KEY) и частых запросов фильтрации
+CREATE INDEX idx_tanks_filter ON tanks (tier DESC, nation, tank_class);
+CREATE INDEX idx_tank_modules_tank_id ON tank_modules (tank_id);
+CREATE INDEX idx_chat_messages_user_id ON chat_messages (user_id);
+CREATE INDEX idx_chat_messages_created_at ON chat_messages (created_at DESC);
+
+-- Стартовые пользователи (хеши PBKDF2-SHA256)
 INSERT INTO users (username, password_hash, role)
 VALUES
     ('admin', 'pbkdf2_sha256$a1b2c3d4e5f60718293a4b5c6d7e8f90$bc716e6536d904bbd6a0b76342bf95a5c1284531a4c7dc9916903fec9cb22857', 'admin'),
     ('user', 'pbkdf2_sha256$09f8e7d6c5b4a39281706f5e4d3c2b1a$7d29a9e98ba54cd76a4ecaf0a8f0ad9b8e30c3e852426785cc4f5acbbf6cd28d', 'user');
 
--- Тестовые танки
+-- Начальный каталог техники
 INSERT INTO tanks (name, nation, tank_class, tier, hull_armor_front, hull_armor_side, hull_armor_rear, turret_armor_front, base_concealment, base_view_range)
 VALUES 
     ('ИС-7', 'СССР', 'ТТ', 10, 150, 150, 100, 240, 0.12, 250),
