@@ -1,6 +1,6 @@
 # armorplateWOTB
 
-Веб-энциклопедия и тактический калькулятор по игре **World of Tanks Blitz**. Проект построен по канонам **слоёного модульного монолита (Layered Modular Monolith)** с соблюдением принципов **Clean Code** и **Clean Architecture**.
+Веб-энциклопедия и тактический калькулятор по игре **World of Tanks Blitz**. Проект построен по канонам **слоёного модульного монолита (Layered Modular Monolith)** 
 
 ---
 
