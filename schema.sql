@@ -11,7 +11,7 @@ CREATE TABLE users (
     role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user'))
 );
 
--- 2. Справочник танков и бронирования
+-- 2.танки и бронирование
 CREATE TABLE tanks (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -26,7 +26,7 @@ CREATE TABLE tanks (
     base_view_range INT NOT NULL DEFAULT 250
 );
 
--- 3. Топовые модули танков (связь 1:N)
+--(связь 1:N)
 CREATE TABLE tank_modules (
     id SERIAL PRIMARY KEY,
     tank_id INT NOT NULL REFERENCES tanks(id) ON DELETE CASCADE,
@@ -43,7 +43,7 @@ CREATE TABLE chat_messages (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. Индексы для внешних ключей (FOREIGN KEY) и частых запросов фильтрации
+-- 5. Индексы (FOREIGN KEY) и частых запросов фильтрации
 CREATE INDEX idx_tanks_filter ON tanks (tier DESC, nation, tank_class);
 CREATE INDEX idx_tank_modules_tank_id ON tank_modules (tank_id);
 CREATE INDEX idx_chat_messages_user_id ON chat_messages (user_id);
